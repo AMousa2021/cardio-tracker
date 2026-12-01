@@ -259,6 +259,21 @@
   </div>
 
   <div class="card no-print">
+    <h2>Keep data on GitHub</h2>
+    <div class="status">Every device that has this token sees the same data. Paste the token once on each device.</div>
+    <div class="mt">
+      <label for="cToken">GitHub token</label>
+      <input id="cToken" type="password" autocomplete="off" placeholder="github_pat_...">
+    </div>
+    <div class="mt">
+      <label for="cRepo">Private data repo</label>
+      <input id="cRepo" type="text" value="AMousa2021/cardio-data">
+    </div>
+    <button class="primary mt" id="cConnect">Connect and sync</button>
+    <div class="status mt" id="cloudMsg"></div>
+  </div>
+
+  <div class="card no-print">
     <h2>Backup and restore</h2>
     <button class="full" id="getBackup">Get backup text</button>
     <div id="backupBox" style="display:none" class="mt">
@@ -326,6 +341,7 @@
   var weeklyTarget = 400;
   var daysTarget = 5;
   var weights = []; // { date, kg }, one per day
+  var tomb = {}; // deleted items, so deletions reach every device
 
   // ---------- Saved in this browser ----------
   var LOCAL_KEY = "cardioTracker.v2";
@@ -340,14 +356,105 @@
     if (Array.isArray(d.entries)) entries = d.entries;
     if (d.notes && typeof d.notes === "object" && !Array.isArray(d.notes)) notes = d.notes;
     if (Array.isArray(d.weights)) weights = d.weights;
+    if (d.tomb && typeof d.tomb === "object") tomb = d.tomb;
     if (Number(d.weeklyTarget) > 0) weeklyTarget = Number(d.weeklyTarget);
     if (Number(d.daysTarget) > 0) daysTarget = Number(d.daysTarget);
   }
   function currentData() {
-    return { entries: entries, notes: notes, weights: weights, weeklyTarget: weeklyTarget, daysTarget: daysTarget };
+    return { entries: entries, notes: notes, weights: weights, tomb: tomb, weeklyTarget: weeklyTarget, daysTarget: daysTarget };
   }
   function persist() {
     try { localStorage.setItem(LOCAL_KEY, JSON.stringify(currentData())); } catch (e) {}
+    scheduleCloud();
+  }
+
+  // ---------- GitHub sync (data kept in your private data repo) ----------
+  var sync = { token: "", repo: "AMousa2021/cardio-data", sha: null, timer: null };
+  try {
+    var savedSync = JSON.parse(localStorage.getItem("cardioTracker.sync") || "null");
+    if (savedSync && savedSync.token) { sync.token = savedSync.token; sync.repo = savedSync.repo || sync.repo; }
+  } catch (e) {}
+  function setCloudMsg(m) { var el = document.getElementById("cloudMsg"); if (el) el.textContent = m; }
+  function cloudUrl() { return "https://api.github.com/repos/" + sync.repo + "/contents/data.json"; }
+  function cloudHeaders() {
+    return { "Authorization": "Bearer " + sync.token, "Accept": "application/vnd.github+json", "Content-Type": "application/json" };
+  }
+  function cloudLoad() {
+    return fetch(cloudUrl(), { headers: cloudHeaders(), cache: "no-store" }).then(function (r) {
+      if (r.status === 404) return null;
+      if (!r.ok) throw new Error("load " + r.status);
+      return r.json().then(function (j) {
+        sync.sha = j.sha;
+        return JSON.parse(decodeURIComponent(escape(atob(j.content.replace(/\n/g, "")))));
+      });
+    });
+  }
+  // Merge the GitHub copy into this device without losing anything on either side.
+  function mergeRemote(r) {
+    if (!r || typeof r !== "object") return;
+    Object.keys(r.tomb || {}).forEach(function (k) { tomb[k] = 1; });
+    var have = {};
+    entries = entries.filter(function (e) { return !tomb[String(e.id)]; });
+    entries.forEach(function (e) { have[String(e.id)] = true; });
+    (r.entries || []).forEach(function (e) {
+      if (!e || have[String(e.id)] || tomb[String(e.id)]) return;
+      entries.push(e);
+      have[String(e.id)] = true;
+    });
+    weights = weights.filter(function (w) { return !tomb["w:" + w.date]; });
+    var haveDay = {};
+    weights.forEach(function (w) { haveDay[w.date] = true; });
+    (r.weights || []).forEach(function (w) {
+      if (!w || !w.date || haveDay[w.date] || tomb["w:" + w.date]) return;
+      weights.push(w);
+      haveDay[w.date] = true;
+    });
+    Object.keys(r.notes || {}).forEach(function (k) {
+      if (!notes[k] && r.notes[k]) notes[k] = r.notes[k];
+    });
+  }
+  function cloudSave(retried) {
+    var body = { message: "Update cardio data",
+      content: btoa(unescape(encodeURIComponent(JSON.stringify(currentData())))) };
+    if (sync.sha) body.sha = sync.sha;
+    return fetch(cloudUrl(), { method: "PUT", headers: cloudHeaders(), body: JSON.stringify(body) }).then(function (r) {
+      if (r.status === 409 && !retried) return cloudSync(true);
+      if (!r.ok) throw new Error("save " + r.status);
+      return r.json().then(function (j) {
+        sync.sha = j.content.sha;
+        setCloudMsg("Saved to GitHub at " + new Date().toLocaleTimeString());
+      });
+    }).catch(function () {
+      setCloudMsg("Could not save to GitHub. Check the token. Data is still on this device.");
+    });
+  }
+  function cloudSync(retried) {
+    return cloudLoad().then(function (r) {
+      mergeRemote(r);
+      try { localStorage.setItem(LOCAL_KEY, JSON.stringify(currentData())); } catch (e) {}
+      refreshSettingInputs();
+      render();
+      return cloudSave(retried);
+    }).catch(function () {
+      setCloudMsg("Could not reach GitHub. Data is still on this device.");
+    });
+  }
+  function scheduleCloud() {
+    if (!sync.token) return;
+    clearTimeout(sync.timer);
+    sync.timer = setTimeout(function () { cloudSync(false); }, 800);
+  }
+  function connectCloud() {
+    var tok = document.getElementById("cToken").value.trim();
+    var repo = document.getElementById("cRepo").value.trim();
+    if (!tok) { setCloudMsg("Paste your GitHub token first."); return; }
+    sync.token = tok;
+    sync.repo = repo || sync.repo;
+    sync.sha = null;
+    try { localStorage.setItem("cardioTracker.sync", JSON.stringify({ token: sync.token, repo: sync.repo })); } catch (e) {}
+    document.getElementById("cToken").value = "";
+    setCloudMsg("Connecting to GitHub...");
+    cloudSync(false);
   }
 
   // ---------- Dates and helpers ----------
@@ -486,6 +593,7 @@
     if (!date || date > todayKey()) { msg.textContent = "Choose a date that is today or earlier."; return; }
     if (!(kg >= 20 && kg <= 400)) { msg.textContent = "Enter your weight in kg (20 to 400)."; return; }
     msg.textContent = "";
+    delete tomb["w:" + date];
     weights = weights.filter(function (w) { return w.date !== date; });
     var waist = Number(document.getElementById("wWaist").value);
     var entry = { date: date, kg: Math.round(kg * 10) / 10 };
@@ -874,15 +982,18 @@
   document.body.addEventListener("click", function (ev) {
     var id = ev.target.getAttribute && ev.target.getAttribute("data-del");
     if (!id) return;
+    tomb[id] = 1;
     entries = entries.filter(function (e) { return String(e.id) !== id; });
     persist();
     render();
   });
   document.getElementById("period").addEventListener("change", renderRecords);
   document.getElementById("wAddBtn").addEventListener("click", saveWeight);
+  document.getElementById("cConnect").addEventListener("click", connectCloud);
   document.body.addEventListener("click", function (ev) {
     var wid = ev.target.getAttribute && ev.target.getAttribute("data-wdel");
     if (!wid) return;
+    tomb["w:" + wid] = 1;
     weights = weights.filter(function (w) { return w.date !== wid; });
     persist();
     render();
@@ -977,6 +1088,11 @@
   loadLocal();
   refreshSettingInputs();
   render();
+  document.getElementById("cRepo").value = sync.repo;
+  if (sync.token) {
+    setCloudMsg("Syncing with GitHub...");
+    cloudSync(false);
+  }
 })();
 </script>
 </body>
