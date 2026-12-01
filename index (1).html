@@ -1,0 +1,983 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Cardio">
+<title>Cardio Tracker</title>
+<style>
+  :root {
+    --bg: #f7f7f5; --card: #ffffff; --text: #1d1d1b; --muted: #6b6b66;
+    --line: #e4e4df; --accent: #2f7d5b; --accent-soft: #e3f1ea; --warn: #b5573a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #161715; --card: #1f201d; --text: #ecece8; --muted: #9a9a93;
+      --line: #2e2f2b; --accent: #5cb88c; --accent-soft: #223a2e; --warn: #e08a6c;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 16px; background: var(--bg); color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 16px; line-height: 1.4; }
+  .wrap { max-width: 520px; margin: 0 auto; }
+  h1 { font-size: 1.4rem; margin: 4px 0 12px; }
+  h2 { font-size: 1rem; margin: 0 0 10px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 14px; }
+  .big { font-size: 2.2rem; font-weight: 700; }
+  .big small { font-size: 1rem; color: var(--muted); font-weight: 500; }
+  .bar { height: 12px; background: var(--line); border-radius: 999px; overflow: hidden; margin: 12px 0 8px; }
+  .bar > div { height: 100%; width: 0%; background: var(--accent); transition: width .3s; }
+  .status { font-size: .9rem; color: var(--muted); }
+  .status.over { color: var(--accent); font-weight: 600; }
+  .tiles3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 14px; }
+  .sess { background: var(--accent-soft); border-radius: 10px; padding: 10px; }
+  .sess .label { font-size: .78rem; color: var(--muted); }
+  .sess .val { font-size: 1.15rem; font-weight: 700; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  label { display: block; font-size: .85rem; color: var(--muted); margin-bottom: 4px; }
+  select, input, textarea { width: 100%; padding: 10px; font-size: 1rem; border-radius: 10px; font-family: inherit;
+    border: 1px solid var(--line); background: var(--bg); color: var(--text); }
+  textarea { resize: vertical; }
+  .mt { margin-top: 12px; }
+  .presets { display: flex; gap: 8px; margin: 10px 0; }
+  .presets button { flex: 1; }
+  button { font: inherit; border: 1px solid var(--line); background: var(--bg); color: var(--text);
+    padding: 10px 14px; border-radius: 10px; cursor: pointer; }
+  button:active { transform: scale(.98); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; width: 100%; }
+  button.full { width: 100%; }
+  button.ghost { border: none; background: none; color: var(--warn); padding: 4px 8px; font-size: .9rem; }
+  .err { color: var(--warn); font-size: .95rem; font-weight: 700; min-height: 1.2em; margin: 8px 0 0; }
+  .row { display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .row:last-child { border-bottom: none; }
+  .tag { font-size: .75rem; padding: 2px 8px; border-radius: 999px; color: #fff; font-weight: 600; }
+  .empty { color: var(--muted); font-size: .9rem; padding: 8px 0; }
+  .week { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+  .day { display: flex; flex-direction: column; align-items: center; }
+  .day .num { font-size: .72rem; color: var(--muted); margin-bottom: 4px; }
+  .track { height: 90px; width: 100%; display: flex; flex-direction: column; justify-content: flex-end; }
+  .day .lbl { font-size: .72rem; color: var(--muted); margin-top: 4px; }
+  .seg { width: 100%; border-radius: 3px; margin-bottom: 2px; }
+  .seg:last-child { margin-bottom: 0; }
+  .foot { font-size: .8rem; color: var(--muted); text-align: center; margin-top: 8px; }
+  .note-view { font-size: .85rem; color: var(--muted); margin-top: 4px; font-style: italic; white-space: pre-wrap; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin: 0 5px 0 10px; vertical-align: middle; }
+
+  /* Coach report: one compact page */
+  .report { background: #fff; color: #111; padding: 14px; border-radius: 12px; }
+  .rhead { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+  .rtitle { font-size: 1.3rem; font-weight: 800; letter-spacing: -.01em; }
+  .report .meta { font-size: .8rem; color: #444; }
+  .pill { display: inline-block; font-size: .72rem; font-weight: 600; background: #eaf2fb; color: #1f6fb2; padding: 3px 9px; border-radius: 999px; margin-top: 4px; }
+  .stripe { display: flex; height: 6px; border-radius: 99px; overflow: hidden; margin: 10px 0 4px; background: #eceff3; }
+  .stripe > div { height: 100%; }
+  .report h2 { color: #111; font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; margin: 12px 0 6px; }
+  .hero { display: flex; gap: 12px; align-items: center; margin-top: 6px; }
+  .ringbox { display: flex; gap: 10px; align-items: center; flex: 1.2; }
+  .ring { position: relative; width: 80px; height: 80px; flex: none; }
+  .ring svg { display: block; width: 80px; height: 80px; }
+  .ringtxt { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 1.05rem; }
+  .ringcap { font-size: .72rem; color: #444; line-height: 1.35; }
+  .ringcap b { font-size: .9rem; color: #111; }
+  .bignum { flex: 1; text-align: right; }
+  .bn { font-size: 1.8rem; font-weight: 800; line-height: 1; }
+  .bn.sm { font-size: 1.25rem; margin-top: 10px; }
+  .bl { font-size: .72rem; color: #444; }
+  .split { margin-bottom: 6px; }
+  .sl { display: flex; justify-content: space-between; align-items: center; font-size: .8rem; color: #222; }
+  .sv { font-weight: 800; font-size: .95rem; }
+  .sv small { font-weight: 500; color: #555; font-size: .72rem; }
+  .sbar { height: 8px; background: #eceff3; border-radius: 99px; overflow: hidden; margin-top: 3px; }
+  .sbar > div { height: 100%; border-radius: 99px; }
+  .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 8px 0; }
+  .tile { background: #f2f4f6; border-radius: 8px; padding: 6px 4px; text-align: center; }
+  .tile .big2 { font-size: 1.05rem; font-weight: 800; }
+  .tile .lab { font-size: .64rem; color: #444; line-height: 1.2; }
+  .bars { position: relative; display: flex; align-items: flex-end; gap: 3px; height: 110px; border-bottom: 1px solid #bbb; }
+  .bars.short { height: 70px; }
+  .colb { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; }
+  .tline { position: absolute; left: 0; right: 0; border-top: 2px dashed #111; }
+  .xl, .xv { display: flex; gap: 3px; text-align: center; color: #444; }
+  .xl { font-size: .62rem; margin-top: 3px; line-height: 1.15; }
+  .xl span { color: #666; }
+  .xl > div, .xv > div { flex: 1; min-width: 0; overflow: hidden; }
+  .xv { font-size: .72rem; color: #111; margin-top: 2px; }
+  .tnote { font-size: .68rem; color: #555; margin-top: 4px; }
+  .report table { width: 100%; border-collapse: collapse; font-size: .74rem; }
+  .report th, .report td { border-bottom: 1px solid #e3e6ea; padding: 3px 4px; text-align: left; }
+  .report th.num, .report td.num { text-align: right; }
+  .report ul { margin: 0; padding-left: 16px; font-size: .74rem; }
+  .wa { display: block; text-align: center; background: #128c4a; color: #fff; padding: 12px; border-radius: 10px; font-weight: 600; text-decoration: none; }
+  @media print {
+    body { background: #fff; padding: 0; }
+    body * { visibility: hidden; }
+    #report, #report * { visibility: visible; }
+    #report { position: absolute; left: 0; top: 0; width: 100%; border-radius: 0; padding: 0; zoom: 1 !important; }
+    .no-print { display: none !important; }
+    .report * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Cardio Tracker</h1>
+
+  <div class="card">
+    <h2>Today</h2>
+    <div class="big"><span id="todayTotal">0</span> <small>/ 80 min</small></div>
+    <div class="bar"><div id="barFill"></div></div>
+    <div class="status" id="statusText"></div>
+    <div class="tiles3">
+      <div class="sess"><div class="label">Morning</div><div class="val" id="morningTotal">0 min</div></div>
+      <div class="sess"><div class="label">Before bed</div><div class="val" id="nightTotal">0 min</div></div>
+      <div class="sess"><div class="label">After workout</div><div class="val" id="workoutTotal">0 min</div></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Log a session</h2>
+    <div class="grid2">
+      <div>
+        <label for="session">Session</label>
+        <select id="session">
+          <option value="morning">Morning</option>
+          <option value="night">Before bed</option>
+          <option value="workout">After workout</option>
+        </select>
+      </div>
+      <div>
+        <label for="minutes">Minutes</label>
+        <input id="minutes" type="number" min="1" max="300" inputmode="numeric" placeholder="e.g. 40">
+      </div>
+    </div>
+    <div class="grid3 mt">
+      <div>
+        <label for="equip">Equipment *</label>
+        <select id="equip">
+          <option value="">Choose</option>
+          <option value="Treadmill">Treadmill</option>
+          <option value="StairMaster">StairMaster</option>
+          <option value="Bike">Bike</option>
+          <option value="Other">Other</option>
+        </select>
+      </div>
+      <div>
+        <label for="incline">Incline (%) *</label>
+        <input id="incline" type="number" step="0.5" min="0" max="40" inputmode="decimal" placeholder="15">
+      </div>
+      <div>
+        <label for="speed">Speed (mph) *</label>
+        <input id="speed" type="number" step="0.1" min="0" max="60" inputmode="decimal" placeholder="3.5">
+      </div>
+    </div>
+    <div class="mt">
+      <label for="entryDate">Date</label>
+      <input id="entryDate" type="date">
+    </div>
+    <div class="err" id="formMsg"></div>
+    <div class="presets">
+      <button data-min="25">25</button>
+      <button data-min="40">40</button>
+      <button data-min="55">55</button>
+      <button data-min="60">60</button>
+    </div>
+    <button class="primary" id="addBtn">Add session</button>
+  </div>
+
+  <div class="card">
+    <h2>This week (Sat to Thu)</h2>
+    <div class="big"><span id="weekTotal">0</span></div>
+    <div class="bar"><div id="weekBar"></div></div>
+    <div class="status" id="weekLeft"></div>
+    <div class="status" id="weekDays" style="margin-top:6px"></div>
+    <div class="grid2 mt">
+      <div>
+        <label for="weeklyTarget">Weekly target (min)</label>
+        <input id="weeklyTarget" type="number" min="1" max="2000" inputmode="numeric">
+      </div>
+      <div>
+        <label for="daysTarget">Days per week</label>
+        <input id="daysTarget" type="number" min="1" max="7" inputmode="numeric">
+      </div>
+    </div>
+    <div class="week mt" id="week"></div>
+    <div class="foot" id="weekNote"></div>
+  </div>
+
+  <div class="card">
+    <h2>Today's sessions</h2>
+    <div id="todayList"></div>
+  </div>
+
+  <div class="card">
+    <h2>Notes for the coach</h2>
+    <label for="noteDate">Date</label>
+    <input id="noteDate" type="date">
+    <div class="mt">
+      <label for="noteText">Note</label>
+      <textarea id="noteText" rows="3" placeholder="e.g. knee pain, felt strong, skipped one session"></textarea>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Weight (each morning)</h2>
+    <div class="grid2">
+      <div>
+        <label for="wDate">Date</label>
+        <input id="wDate" type="date">
+      </div>
+      <div>
+        <label for="wKg">Weight (kg)</label>
+        <input id="wKg" type="number" step="0.1" min="20" max="400" inputmode="decimal" placeholder="e.g. 80.5">
+      </div>
+    </div>
+    <div class="mt">
+      <label for="wWaist">Waist at navel (cm), optional, once a week is enough</label>
+      <input id="wWaist" type="number" step="0.5" min="40" max="200" inputmode="decimal" placeholder="e.g. 88">
+    </div>
+    <div class="err" id="wMsg"></div>
+    <button class="primary" id="wAddBtn">Save weight</button>
+    <div class="tiles3 mt" id="wTiles"></div>
+    <div class="mt" id="wList"></div>
+  </div>
+
+  <div class="card">
+    <h2>Records</h2>
+    <label for="period">Show</label>
+    <select id="period">
+      <option value="week">This week (Sat to Thu)</option>
+      <option value="lastweek">Previous week</option>
+      <option value="month">This month</option>
+      <option value="lastmonth">Last month</option>
+      <option value="all">All time</option>
+    </select>
+    <div class="status mt" id="periodSummary"></div>
+    <div id="historyList"></div>
+  </div>
+
+  <div class="card no-print">
+    <h2>Backup and restore</h2>
+    <button class="full" id="getBackup">Get backup text</button>
+    <div id="backupBox" style="display:none" class="mt">
+      <textarea id="backupText" rows="4"></textarea>
+      <div class="foot">Copy this and keep it in Notes. It holds all your sessions and notes.</div>
+    </div>
+    <div class="mt">
+      <label for="restoreText">Restore from backup text</label>
+      <textarea id="restoreText" rows="3" placeholder="Paste backup text here"></textarea>
+      <button class="full mt" id="restoreBtn">Restore</button>
+      <div class="status mt" id="restoreMsg"></div>
+      <div class="foot">Restore adds sessions you don't already have. It never deletes anything.</div>
+    </div>
+  </div>
+
+  <div class="card no-print">
+    <h2>Coach report</h2>
+    <div class="grid2">
+      <div>
+        <label for="rFrom">From</label>
+        <input id="rFrom" type="date">
+      </div>
+      <div>
+        <label for="rTo">To</label>
+        <input id="rTo" type="date">
+      </div>
+    </div>
+    <div class="mt">
+      <label for="rName">Name (optional, shown on the report)</label>
+      <input id="rName" type="text" value="Ayoub Mousa" placeholder="Your name">
+    </div>
+    <div class="presets">
+      <button data-range="7">Last 7 days</button>
+      <button data-range="30">Last 30 days</button>
+    </div>
+    <button class="primary" id="makeReport">Create report</button>
+    <button class="full mt" id="exportData">Get data for PDF</button>
+    <div id="exportBox" style="display:none" class="mt">
+      <textarea id="exportText" rows="6"></textarea>
+      <div class="foot">Copy this text and paste it into the chat, and I will make the PDF file for you.</div>
+    </div>
+  </div>
+
+  <div class="card no-print" id="reportCard" style="display:none">
+    <div id="report" class="report"></div>
+  </div>
+  <div class="no-print" id="shareBox" style="display:none;margin-bottom:14px"></div>
+</div>
+
+<script>
+(function () {
+  var GOAL = 80;
+  var WEEK_DAYS = 6; // Saturday to Thursday
+  var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  var SESSIONS = [
+    { v: "morning", label: "Morning", color: "#1f6fb2" },
+    { v: "night", label: "Before bed", color: "#b8621a" },
+    { v: "workout", label: "After workout", color: "#7a5ab8" }
+  ];
+  var SESS = {};
+  SESSIONS.forEach(function (s) { SESS[s.v] = s; });
+
+  var entries = [];
+  var notes = {};
+  var weeklyTarget = 400;
+  var daysTarget = 5;
+  var weights = []; // { date, kg }, one per day
+
+  // ---------- Saved in this browser ----------
+  var LOCAL_KEY = "cardioTracker.v2";
+  function loadLocal() {
+    try {
+      var raw = localStorage.getItem(LOCAL_KEY);
+      if (raw) { applyData(JSON.parse(raw)); }
+    } catch (e) {}
+  }
+  function applyData(d) {
+    if (!d || typeof d !== "object") return;
+    if (Array.isArray(d.entries)) entries = d.entries;
+    if (d.notes && typeof d.notes === "object" && !Array.isArray(d.notes)) notes = d.notes;
+    if (Array.isArray(d.weights)) weights = d.weights;
+    if (Number(d.weeklyTarget) > 0) weeklyTarget = Number(d.weeklyTarget);
+    if (Number(d.daysTarget) > 0) daysTarget = Number(d.daysTarget);
+  }
+  function currentData() {
+    return { entries: entries, notes: notes, weights: weights, weeklyTarget: weeklyTarget, daysTarget: daysTarget };
+  }
+  function persist() {
+    try { localStorage.setItem(LOCAL_KEY, JSON.stringify(currentData())); } catch (e) {}
+  }
+
+  // ---------- Dates and helpers ----------
+  function pad(n) { return String(n).padStart(2, "0"); }
+  function dayKey(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+  function todayKey() { return dayKey(new Date()); }
+  function parseKey(k) {
+    var p = k.split("-");
+    return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+  }
+  function addDays(d, n) { return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n); }
+  function dateLabel(k) {
+    var p = k.split("-");
+    return Number(p[2]) + " " + MONTHS[Number(p[1]) - 1];
+  }
+  function stackLabel(k) {
+    var p = k.split("-");
+    return '<div>' + Number(p[2]) + '<br><span>' + MONTHS[Number(p[1]) - 1] + '</span></div>';
+  }
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  // Weeks start on Saturday.
+  function weekStart(d) {
+    var offset = (d.getDay() - 6 + 7) % 7;
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate() - offset);
+  }
+  function weekKeys(start, count) {
+    var out = [];
+    for (var i = 0; i < count; i++) out.push(dayKey(addDays(start, i)));
+    return out;
+  }
+  function sumFor(key, session) {
+    var total = 0;
+    entries.forEach(function (e) {
+      if (e.date === key && (!session || e.session === session)) total += Number(e.minutes) || 0;
+    });
+    return total;
+  }
+  function dayTotals(key) {
+    return { morning: sumFor(key, "morning"), night: sumFor(key, "night"), workout: sumFor(key, "workout") };
+  }
+  function totalOf(v) { return v.morning + v.night + v.workout; }
+  function daysWithCardio(keys) {
+    var seen = {};
+    entries.forEach(function (e) { if (keys.indexOf(e.date) >= 0) seen[e.date] = true; });
+    return Object.keys(seen).length;
+  }
+  // Stacked bar segments, top to bottom: after workout, before bed, morning.
+  function segsHtml(v, max, height) {
+    return ["workout", "night", "morning"].map(function (k) {
+      var val = v[k] || 0;
+      if (!val) return "";
+      var h = Math.max(2, Math.round(val / max * height));
+      return '<div class="seg" style="height:' + h + 'px;background:' + SESS[k].color + '"></div>';
+    }).join("");
+  }
+  function detailText(e) {
+    var parts = [];
+    if (e.equip) parts.push(e.equip);
+    if (e.incline != null) parts.push("incline " + e.incline + "%");
+    if (e.speed != null) parts.push(e.speed + " mph");
+    return parts.length ? " · " + esc(parts.join(" · ")) : "";
+  }
+  function rowHtml(e) {
+    var s = SESS[e.session] || SESS.morning;
+    return '<div class="row"><div><div>' + esc(e.minutes) + ' min <span class="tag" style="background:' + s.color +
+      '">' + esc(s.label) + '</span></div><div class="status">' + esc(e.date) + detailText(e) + '</div></div>' +
+      '<button class="ghost" data-del="' + esc(e.id) + '">Delete</button></div>';
+  }
+
+  // ---------- Rendering ----------
+  function render() {
+    var t = todayKey();
+    var dt = dayTotals(t);
+    var total = totalOf(dt);
+    document.getElementById("todayTotal").textContent = total;
+    document.getElementById("morningTotal").textContent = dt.morning + " min";
+    document.getElementById("nightTotal").textContent = dt.night + " min";
+    document.getElementById("workoutTotal").textContent = dt.workout + " min";
+    document.getElementById("barFill").style.width = Math.min(100, Math.round(total / GOAL * 100)) + "%";
+    var status = document.getElementById("statusText");
+    if (total >= GOAL) {
+      status.className = "status over";
+      status.textContent = "Goal reached" + (total > GOAL ? " (+" + (total - GOAL) + " extra)" : "") + ". Well done.";
+    } else {
+      status.className = "status";
+      status.textContent = (GOAL - total) + " min left to reach " + GOAL + " min today.";
+    }
+    renderWeek();
+    document.getElementById("todayList").innerHTML = entries.some(function (e) { return e.date === t; })
+      ? entries.filter(function (e) { return e.date === t; }).map(rowHtml).join("")
+      : '<div class="empty">No sessions logged today.</div>';
+    renderRecords();
+    renderWeight();
+  }
+
+  // ---------- Weight ----------
+  function sortedWeights() {
+    return weights.slice().sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
+  }
+  function avgKg(list) {
+    if (!list.length) return null;
+    return list.reduce(function (s, w) { return s + w.kg; }, 0) / list.length;
+  }
+  function fmtKg(n) { return n == null ? "-" : Number(n).toFixed(1); }
+  function weightStats(from, to) {
+    var list = sortedWeights().filter(function (w) { return w.date >= from && w.date <= to; });
+    if (!list.length) return null;
+    var first = list[0], last = list[list.length - 1];
+    var waists = list.filter(function (w) { return w.waist; });
+    return { list: list, first: first, last: last, change: last.kg - first.kg, avg: avgKg(list), waists: waists };
+  }
+  function renderWeight() {
+    var all = sortedWeights();
+    var latest = all[all.length - 1];
+    var d30 = dayKey(addDays(new Date(), -30));
+    var recent = all.filter(function (w) { return w.date >= d30; });
+    var change = recent.length > 1 ? recent[recent.length - 1].kg - recent[0].kg : null;
+    var sign = change == null ? "" : (change > 0 ? "+" : "");
+    document.getElementById("wTiles").innerHTML =
+      '<div class="sess"><div class="label">Latest</div><div class="val">' + (latest ? fmtKg(latest.kg) + ' kg' : '-') + '</div></div>' +
+      '<div class="sess"><div class="label">Last 7 average</div><div class="val">' + (all.length ? fmtKg(avgKg(all.slice(-7))) + ' kg' : '-') + '</div></div>' +
+      '<div class="sess"><div class="label">Last 30 days</div><div class="val">' + (change == null ? '-' : sign + fmtKg(change) + ' kg') + '</div></div>';
+    document.getElementById("wList").innerHTML = all.length ? all.slice(-7).reverse().map(function (w) {
+      return '<div class="row"><div>' + fmtKg(w.kg) + ' kg <span class="status">· ' + esc(w.date) + (w.waist ? ' · waist ' + w.waist + ' cm' : '') + '</span></div>' +
+        '<button class="ghost" data-wdel="' + esc(w.date) + '">Delete</button></div>';
+    }).join("") : '<div class="empty">No weights yet.</div>';
+  }
+  function saveWeight() {
+    var date = document.getElementById("wDate").value;
+    var kg = Number(document.getElementById("wKg").value);
+    var msg = document.getElementById("wMsg");
+    if (!date || date > todayKey()) { msg.textContent = "Choose a date that is today or earlier."; return; }
+    if (!(kg >= 20 && kg <= 400)) { msg.textContent = "Enter your weight in kg (20 to 400)."; return; }
+    msg.textContent = "";
+    weights = weights.filter(function (w) { return w.date !== date; });
+    var waist = Number(document.getElementById("wWaist").value);
+    var entry = { date: date, kg: Math.round(kg * 10) / 10 };
+    if (waist >= 40 && waist <= 200) entry.waist = Math.round(waist * 10) / 10;
+    weights.push(entry);
+    document.getElementById("wKg").value = "";
+    document.getElementById("wWaist").value = "";
+    persist();
+    render();
+  }
+
+  function renderWeek() {
+    var keys = weekKeys(weekStart(new Date()), WEEK_DAYS);
+    var totals = keys.map(function (k) { return totalOf(dayTotals(k)); });
+    var weekTotal = totals.reduce(function (a, b) { return a + b; }, 0);
+    var done = daysWithCardio(keys);
+    document.getElementById("weekTotal").textContent = weekTotal + " / " + weeklyTarget + " min";
+    document.getElementById("weekBar").style.width = Math.min(100, Math.round(weekTotal / weeklyTarget * 100)) + "%";
+    document.getElementById("weekLeft").textContent = weekTotal >= weeklyTarget
+      ? "Weekly target reached." : (weeklyTarget - weekTotal) + " min left this week.";
+    document.getElementById("weekDays").textContent = done + " of " + daysTarget + " days with cardio" +
+      (done >= daysTarget ? " (target reached)." : ".");
+    var max = Math.max.apply(null, [GOAL].concat(totals));
+    var labels = ["Sat", "Sun", "Mon", "Tue", "Wed", "Thu"];
+    document.getElementById("week").innerHTML = keys.map(function (k, i) {
+      var v = dayTotals(k);
+      return '<div class="day"><div class="num">' + totalOf(v) + '</div><div class="track">' +
+        segsHtml(v, max, 90) + '</div><div class="lbl">' + labels[i] + '</div></div>';
+    }).join("");
+    var met = totals.filter(function (v) { return v >= GOAL; }).length;
+    document.getElementById("weekNote").textContent = met + " of " + WEEK_DAYS + " days at " + GOAL + " min.";
+  }
+
+  function periodRange(p) {
+    var now = new Date();
+    var ws = weekStart(now);
+    var end = todayKey(), start = null;
+    if (p === "week") { start = dayKey(ws); end = dayKey(addDays(ws, WEEK_DAYS - 1)); }
+    else if (p === "lastweek") { start = dayKey(addDays(ws, -7)); end = dayKey(addDays(ws, -2)); }
+    else if (p === "month") start = dayKey(new Date(now.getFullYear(), now.getMonth(), 1));
+    else if (p === "lastmonth") {
+      start = dayKey(new Date(now.getFullYear(), now.getMonth() - 1, 1));
+      end = dayKey(new Date(now.getFullYear(), now.getMonth(), 0));
+    }
+    return { start: start, end: end };
+  }
+
+  function renderRecords() {
+    var p = document.getElementById("period").value;
+    var r = periodRange(p);
+    var list = entries.filter(function (e) {
+      return e.date <= r.end && (!r.start || e.date >= r.start);
+    });
+    var sums = { morning: 0, night: 0, workout: 0 }, days = {}, total = 0;
+    list.forEach(function (e) {
+      total += Number(e.minutes) || 0;
+      sums[e.session] = (sums[e.session] || 0) + Number(e.minutes);
+      days[e.date] = true;
+    });
+    document.getElementById("periodSummary").textContent = total + " min total · Morning " + sums.morning +
+      " · Before bed " + sums.night + " · After workout " + sums.workout +
+      " · " + Object.keys(days).length + " day(s) logged";
+    var box = document.getElementById("historyList");
+    if (!list.length) { box.innerHTML = '<div class="empty">No sessions in this period.</div>'; return; }
+    var byDate = {};
+    list.forEach(function (e) { (byDate[e.date] = byDate[e.date] || []).push(e); });
+    box.innerHTML = Object.keys(byDate).sort().reverse().map(function (dt) {
+      var sum = byDate[dt].reduce(function (acc, e) { return acc + Number(e.minutes); }, 0);
+      return '<div class="mt"><div class="status" style="font-weight:600;color:var(--text)">' + esc(dt) +
+        ' · ' + sum + ' min</div>' + (notes[dt] ? '<div class="note-view">' + esc(notes[dt]) + '</div>' : '') +
+        byDate[dt].map(rowHtml).join("") + '</div>';
+    }).join("");
+  }
+
+  function refreshSettingInputs() {
+    document.getElementById("weeklyTarget").value = weeklyTarget;
+    document.getElementById("daysTarget").value = daysTarget;
+    loadNoteForDate();
+  }
+
+  // ---------- Adding and deleting ----------
+  function showError(msg) { document.getElementById("formMsg").textContent = msg; }
+
+  function addSession(session, minutesRaw) {
+    var mins = Math.round(Number(minutesRaw));
+    var date = document.getElementById("entryDate").value;
+    var equip = document.getElementById("equip").value;
+    var inc = document.getElementById("incline").value;
+    var spd = document.getElementById("speed").value;
+    if (!mins || mins < 1 || mins > 300) {
+      showError("Enter the minutes (1 to 300).");
+      document.getElementById("minutes").focus();
+      return false;
+    }
+    if (!date || date > todayKey()) {
+      showError("Choose a date that is today or earlier.");
+      return false;
+    }
+    if (!equip) {
+      showError("Choose the equipment.");
+      document.getElementById("equip").focus();
+      return false;
+    }
+    if (inc === "" || Number(inc) < 0) {
+      showError("Enter the incline.");
+      document.getElementById("incline").focus();
+      return false;
+    }
+    if (spd === "" || Number(spd) <= 0) {
+      showError("Enter the speed.");
+      document.getElementById("speed").focus();
+      return false;
+    }
+    showError("");
+    entries.push({
+      id: Date.now() + "-" + Math.random().toString(36).slice(2, 8),
+      date: date,
+      session: session,
+      minutes: mins,
+      equip: equip,
+      incline: Number(inc),
+      speed: Number(spd)
+    });
+    persist();
+    render();
+    return true;
+  }
+
+  // ---------- Notes ----------
+  function loadNoteForDate() {
+    document.getElementById("noteText").value = notes[document.getElementById("noteDate").value] || "";
+  }
+
+  // ---------- Backup and restore ----------
+  function restoreFrom(text) {
+    var data;
+    try { data = JSON.parse(text); } catch (e) { return "That text is not a valid backup."; }
+    if (!data || data.app !== "cardioTracker" || !Array.isArray(data.entries)) {
+      return "That text is not a cardio backup.";
+    }
+    var have = {};
+    entries.forEach(function (e) { have[String(e.id)] = true; });
+    var added = 0;
+    data.entries.forEach(function (e) {
+      var mins = Math.round(Number(e.minutes));
+      if (!e || have[String(e.id)] || !SESS[e.session] || !e.date || !(mins > 0)) return;
+      entries.push({
+        id: String(e.id), date: String(e.date), session: e.session, minutes: mins,
+        equip: e.equip || "",
+        incline: e.incline != null ? Number(e.incline) : null,
+        speed: e.speed != null ? Number(e.speed) : null
+      });
+      have[String(e.id)] = true;
+      added++;
+    });
+    if (data.notes && typeof data.notes === "object") {
+      Object.keys(data.notes).forEach(function (k) {
+        if (!notes[k] && data.notes[k]) notes[k] = String(data.notes[k]);
+      });
+    }
+    if (Array.isArray(data.weights)) {
+      var haveDay = {};
+      weights.forEach(function (w) { haveDay[w.date] = true; });
+      data.weights.forEach(function (w) {
+        if (w && w.date && Number(w.kg) > 0 && !haveDay[w.date]) {
+          weights.push({ date: String(w.date), kg: Number(w.kg) });
+          haveDay[w.date] = true;
+        }
+      });
+    }
+    persist();
+    render();
+    loadNoteForDate();
+    return "Restored " + added + " session(s). Existing data was kept.";
+  }
+
+  // ---------- Coach report: one compact page ----------
+  function buildReport() {
+    var from = document.getElementById("rFrom").value;
+    var to = document.getElementById("rTo").value;
+    var name = document.getElementById("rName").value.trim();
+    var out = document.getElementById("report");
+    var card = document.getElementById("reportCard");
+    var shareBox = document.getElementById("shareBox");
+    card.style.display = "block";
+    shareBox.style.display = "none";
+    if (!from || !to || from > to) {
+      out.innerHTML = '<p>Please choose a valid From and To date.</p>';
+      return;
+    }
+
+    var days = [];
+    var d = parseKey(from);
+    while (dayKey(d) <= to && days.length < 366) {
+      var k = dayKey(d);
+      var v = dayTotals(k);
+      days.push({ key: k, v: v, t: totalOf(v), note: notes[k] || "" });
+      d = addDays(d, 1);
+    }
+    var sum = { morning: 0, night: 0, workout: 0 }, goalDays = 0, activeDays = 0;
+    days.forEach(function (x) {
+      sum.morning += x.v.morning; sum.night += x.v.night; sum.workout += x.v.workout;
+      if (x.t >= GOAL) goalDays++;
+      if (x.t > 0) activeDays++;
+    });
+    var total = totalOf(sum);
+    var avg = Math.round(total / days.length);
+
+    // Weeks run Saturday to Thursday; Friday is not part of the week.
+    var groups = {}, order = [];
+    days.forEach(function (x) {
+      var dt = parseKey(x.key);
+      if (dt.getDay() === 5) return;
+      var wk = dayKey(weekStart(dt));
+      if (!groups[wk]) { groups[wk] = []; order.push(wk); }
+      groups[wk].push(x);
+    });
+    var weeks = order.map(function (wk) {
+      var blk = groups[wk];
+      var wv = { morning: 0, night: 0, workout: 0 };
+      blk.forEach(function (x) { wv.morning += x.v.morning; wv.night += x.v.night; wv.workout += x.v.workout; });
+      return {
+        from: wk, to: dayKey(addDays(parseKey(wk), WEEK_DAYS - 1)), v: wv, t: totalOf(wv),
+        days: blk.filter(function (x) { return x.t > 0; }).length
+      };
+    });
+    var weeksMet = weeks.filter(function (w) { return w.t >= weeklyTarget; }).length;
+    var weeksDaysMet = weeks.filter(function (w) { return w.days >= daysTarget; }).length;
+
+    var maxDay = Math.max.apply(null, [GOAL].concat(days.map(function (x) { return x.t; })));
+    var maxWeek = Math.max.apply(null, [weeklyTarget].concat(weeks.map(function (w) { return w.t; })));
+    var dayBars = days.map(function (x) {
+      return '<div class="colb" title="' + esc(dateLabel(x.key)) + ': ' + x.t + ' min">' + segsHtml(x.v, maxDay, 70) + '</div>';
+    }).join("");
+    var dayLabels = days.map(function (x) { return stackLabel(x.key); }).join("");
+    var weekBars = weeks.map(function (w) {
+      return '<div class="colb" title="' + esc(dateLabel(w.from)) + ' to ' + esc(dateLabel(w.to)) + ': ' + w.t + ' min">' +
+        segsHtml(w.v, maxWeek, 110) + '</div>';
+    }).join("");
+    var weekLabels = weeks.map(function (w) { return stackLabel(w.from); }).join("");
+    var weekValues = weeks.map(function (w) {
+      return '<div><b>' + w.t + '</b><br><span style="font-size:.62rem">' + w.days + ' days</span></div>';
+    }).join("");
+    var targetPx = Math.round(weeklyTarget / maxWeek * 110);
+
+    // Latest week: progress ring against the weekly target
+    var latest = weeks[weeks.length - 1] || { from: from, to: to, t: 0, days: 0 };
+    var pct = Math.min(100, Math.round(latest.t / weeklyTarget * 100));
+    var C = 2 * Math.PI * 38;
+    var ring = '<svg width="80" height="80" viewBox="0 0 96 96" aria-hidden="true">' +
+      '<circle cx="48" cy="48" r="38" fill="none" stroke="#eceff3" stroke-width="10"/>' +
+      '<circle cx="48" cy="48" r="38" fill="none" stroke="#1f6fb2" stroke-width="10" stroke-linecap="round"' +
+      ' transform="rotate(-90 48 48)" stroke-dasharray="' + C.toFixed(1) + '"' +
+      ' stroke-dashoffset="' + (C * (1 - pct / 100)).toFixed(1) + '"/></svg>';
+
+    function splitBar(s, val) {
+      var w = total ? Math.round(val / total * 100) : 0;
+      return '<div class="split"><div class="sl"><span><span class="dot" style="background:' + s.color + '"></span>' +
+        esc(s.label) + '</span><span class="sv">' + val + ' <small>min</small></span></div>' +
+        '<div class="sbar"><div style="width:' + w + '%;background:' + s.color + '"></div></div></div>';
+    }
+    function tile(val, label) {
+      return '<div class="tile"><div class="big2">' + val + '</div><div class="lab">' + label + '</div></div>';
+    }
+
+    // Equipment summary
+    var eq = {}, eqOrder = [];
+    entries.forEach(function (e) {
+      if (e.date < from || e.date > to) return;
+      var key = e.equip || "Not set";
+      if (!eq[key]) { eq[key] = { n: 0, min: 0, inc: [], spd: [] }; eqOrder.push(key); }
+      eq[key].n++;
+      eq[key].min += Number(e.minutes);
+      if (e.incline != null) eq[key].inc.push(e.incline);
+      if (e.speed != null) eq[key].spd.push(e.speed);
+    });
+    function range(arr) {
+      if (!arr.length) return "-";
+      var lo = Math.min.apply(null, arr), hi = Math.max.apply(null, arr);
+      return lo === hi ? String(lo) : lo + "–" + hi;
+    }
+    var eqRows = eqOrder.map(function (k) {
+      var g = eq[k];
+      return '<tr><td>' + esc(k) + '</td><td class="num">' + g.n + '</td><td class="num">' + g.min + '</td>' +
+        '<td class="num">' + (g.inc.length ? esc(range(g.inc)) + '%' : '-') + '</td>' +
+        '<td class="num">' + esc(range(g.spd)) + '</td></tr>';
+    }).join("");
+    var withEquip = entries.filter(function (e) {
+      return e.equip && e.date >= from && e.date <= to;
+    });
+    var lastEq = withEquip[withEquip.length - 1];
+
+    var weekRows = weeks.map(function (w) {
+      return '<tr><td>' + esc(dateLabel(w.from)) + ' to ' + esc(dateLabel(w.to)) + '</td>' +
+        '<td class="num">' + (w.v.morning || '-') + '</td><td class="num">' + (w.v.night || '-') + '</td>' +
+        '<td class="num">' + (w.v.workout || '-') + '</td><td class="num"><b>' + (w.t || '-') + '</b></td>' +
+        '<td class="num">' + w.days + ' / ' + daysTarget + '</td></tr>';
+    }).join("");
+    var noteList = days.filter(function (x) { return x.note; }).slice(-3).reverse().map(function (x) {
+      return '<li><b>' + esc(dateLabel(x.key)) + ':</b> ' + esc(x.note) + '</li>';
+    }).join("");
+
+    var wS = weightStats(from, to);
+    var weightBlock = wS ? '<h2>Weight</h2><table><thead><tr><th>Measure</th><th class="num">Value</th></tr></thead><tbody>' +
+      '<tr><td>First (' + esc(dateLabel(wS.first.date)) + ')</td><td class="num">' + fmtKg(wS.first.kg) + ' kg</td></tr>' +
+      '<tr><td>Latest (' + esc(dateLabel(wS.last.date)) + ')</td><td class="num">' + fmtKg(wS.last.kg) + ' kg</td></tr>' +
+      '<tr><td>Change</td><td class="num"><b>' + (wS.change > 0 ? '+' : '') + fmtKg(wS.change) + ' kg</b></td></tr>' +
+      '<tr><td>Average</td><td class="num">' + fmtKg(wS.avg) + ' kg (' + wS.list.length + ' days)</td></tr>' +
+      '</tbody></table>' +
+      (wS.waists.length > 1 ? '<div class="tnote">Waist: ' + wS.waists[0].waist + ' cm (' + esc(dateLabel(wS.waists[0].date)) +
+        ') to ' + wS.waists[wS.waists.length - 1].waist + ' cm (' + esc(dateLabel(wS.waists[wS.waists.length - 1].date)) +
+        '), change ' + (wS.waists[wS.waists.length - 1].waist - wS.waists[0].waist > 0 ? '+' : '') +
+        (wS.waists[wS.waists.length - 1].waist - wS.waists[0].waist).toFixed(1) + ' cm</div>' : '') : '';
+
+    out.innerHTML =
+      '<div class="rhead"><div><div class="rtitle">Cardio report</div>' +
+        (name ? '<div class="meta"><b>' + esc(name) + '</b></div>' : '') +
+        '<span class="pill">' + esc(dateLabel(from)) + ' – ' + esc(dateLabel(to)) + '</span></div>' +
+        '<div class="meta">' + esc(dateLabel(todayKey())) + '</div></div>' +
+      '<div class="stripe">' +
+        (total ? ['morning', 'night', 'workout'].map(function (k) {
+          return sum[k] ? '<div style="width:' + Math.round(sum[k] / total * 100) + '%;background:' + SESS[k].color + '"></div>' : '';
+        }).join("") : '') +
+      '</div>' +
+      '<div class="hero"><div class="ringbox"><div class="ring">' + ring +
+        '<div class="ringtxt">' + pct + '%</div></div>' +
+        '<div class="ringcap">Latest week<br><b>' + latest.t + ' / ' + weeklyTarget + ' min</b><br>' +
+        (latest.t >= weeklyTarget ? 'Target reached' : (weeklyTarget - latest.t) + ' min to go') + '</div></div>' +
+        '<div class="bignum"><div class="bn">' + total + '</div><div class="bl">total minutes</div>' +
+        '<div class="bn sm">' + avg + '</div><div class="bl">average per day</div></div></div>' +
+      '<div class="mt">' + SESSIONS.map(function (s) { return splitBar(s, sum[s.v]); }).join("") + '</div>' +
+      '<div class="tiles">' +
+        tile(goalDays + '/' + days.length, 'Days at ' + GOAL + ' min') +
+        tile(activeDays + '/' + days.length, 'Active days') +
+        tile(weeksMet + '/' + weeks.length, 'Weeks at ' + weeklyTarget) +
+        tile(weeksDaysMet + '/' + weeks.length, 'Weeks at ' + daysTarget + '+ days') +
+      '</div>' +
+      '<h2>Daily minutes</h2>' +
+      '<div class="bars short">' + dayBars + '</div><div class="xl">' + dayLabels + '</div>' +
+      '<h2>Weekly totals</h2>' +
+      '<div class="bars">' + weekBars + '<div class="tline" style="bottom:' + targetPx + 'px"></div></div>' +
+      '<div class="xv">' + weekValues + '</div><div class="xl">' + weekLabels + '</div>' +
+      '<div class="tnote">Dashed line = weekly target (' + weeklyTarget + ' min). Weeks run Saturday to Thursday.</div>' +
+      (eqOrder.length ? '<h2>Equipment and settings</h2>' +
+        '<table><thead><tr><th>Equipment</th><th class="num">Sessions</th><th class="num">Min</th>' +
+        '<th class="num">Incline</th><th class="num">Speed (mph)</th></tr></thead><tbody>' + eqRows + '</tbody></table>' +
+        (lastEq ? '<div class="tnote">Latest session: ' + esc(dateLabel(lastEq.date)) + detailText(lastEq) + '</div>' : '') : '') +
+      weightBlock + '<h2>By week</h2>' +
+      '<table><thead><tr><th>Week</th><th class="num">Morning</th><th class="num">Before bed</th>' +
+        '<th class="num">After workout</th><th class="num">Total</th><th class="num">Days</th></tr></thead>' +
+        '<tbody>' + weekRows + '</tbody></table>' +
+      (noteList ? '<h2>Latest notes</h2><ul>' + noteList + '</ul>' : '');
+
+    // Scale the whole report to fit one phone screen, for a single screenshot.
+    out.style.zoom = "1";
+    var avail = Math.max(320, window.innerHeight - 110);
+    var naturalH = out.scrollHeight;
+    out.style.zoom = naturalH > avail ? String(Math.max(0.4, avail / naturalH)) : "1";
+
+    var text = [
+      'Cardio report' + (name ? ' - ' + name : ''),
+      from + ' to ' + to,
+      'Total: ' + total + ' min (average ' + avg + ' min/day)',
+      SESS.morning.label + ': ' + sum.morning + ' min',
+      SESS.night.label + ': ' + sum.night + ' min',
+      SESS.workout.label + ': ' + sum.workout + ' min',
+      'Weeks at ' + weeklyTarget + ' min target: ' + weeksMet + ' of ' + weeks.length,
+      'Weeks with ' + daysTarget + '+ days: ' + weeksDaysMet + ' of ' + weeks.length
+    ].join('\n');
+    shareBox.innerHTML = '<a class="wa" target="_blank" rel="noopener" href="https://wa.me/?text=' +
+      encodeURIComponent(text) + '">Send summary on WhatsApp</a>';
+    shareBox.style.display = "block";
+    card.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  // ---------- Events ----------
+  document.getElementById("addBtn").addEventListener("click", function () {
+    var ok = addSession(document.getElementById("session").value, document.getElementById("minutes").value);
+    if (ok) document.getElementById("minutes").value = "";
+  });
+  document.querySelectorAll("button[data-min]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      addSession(document.getElementById("session").value, btn.getAttribute("data-min"));
+    });
+  });
+  document.body.addEventListener("click", function (ev) {
+    var id = ev.target.getAttribute && ev.target.getAttribute("data-del");
+    if (!id) return;
+    entries = entries.filter(function (e) { return String(e.id) !== id; });
+    persist();
+    render();
+  });
+  document.getElementById("period").addEventListener("change", renderRecords);
+  document.getElementById("wAddBtn").addEventListener("click", saveWeight);
+  document.body.addEventListener("click", function (ev) {
+    var wid = ev.target.getAttribute && ev.target.getAttribute("data-wdel");
+    if (!wid) return;
+    weights = weights.filter(function (w) { return w.date !== wid; });
+    persist();
+    render();
+  });
+
+  function bindTarget(id, min, max, get, set) {
+    var el = document.getElementById(id);
+    el.addEventListener("change", function () {
+      var v = Math.round(Number(el.value));
+      if (v >= min && v <= max) set(v); else el.value = get();
+      persist();
+      render();
+    });
+  }
+  bindTarget("weeklyTarget", 1, 2000, function () { return weeklyTarget; }, function (v) { weeklyTarget = v; });
+  bindTarget("daysTarget", 1, 7, function () { return daysTarget; }, function (v) { daysTarget = v; });
+
+  var noteDate = document.getElementById("noteDate");
+  var noteText = document.getElementById("noteText");
+  noteText.addEventListener("input", function () {
+    var k = noteDate.value;
+    if (!k) return;
+    if (noteText.value.trim()) notes[k] = noteText.value; else delete notes[k];
+    persist();
+    renderRecords();
+  });
+  noteDate.addEventListener("change", loadNoteForDate);
+
+  document.getElementById("getBackup").addEventListener("click", function () {
+    var box = document.getElementById("backupText");
+    box.value = JSON.stringify({ app: "cardioTracker", version: 2, entries: entries, notes: notes, weights: weights,
+      weeklyTarget: weeklyTarget, daysTarget: daysTarget });
+    document.getElementById("backupBox").style.display = "block";
+    box.focus();
+    box.select();
+  });
+  document.getElementById("restoreBtn").addEventListener("click", function () {
+    var text = document.getElementById("restoreText").value.trim();
+    document.getElementById("restoreMsg").textContent = text ? restoreFrom(text) : "Paste backup text first.";
+  });
+
+  var rFrom = document.getElementById("rFrom"), rTo = document.getElementById("rTo");
+  document.querySelectorAll("button[data-range]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var n = Number(b.getAttribute("data-range"));
+      var now = new Date();
+      rTo.value = todayKey();
+      rFrom.value = dayKey(addDays(now, -(n - 1)));
+      buildReport();
+    });
+  });
+  document.getElementById("makeReport").addEventListener("click", buildReport);
+
+  document.getElementById("exportData").addEventListener("click", function () {
+    var from = rFrom.value, to = rTo.value;
+    var name = document.getElementById("rName").value.trim();
+    var rows = entries.filter(function (e) {
+      return e.date >= from && e.date <= to;
+    }).slice().sort(function (a, b) {
+      return a.date < b.date ? -1 : a.date > b.date ? 1 : 0;
+    }).map(function (e) {
+      return [e.date, SESS[e.session] ? SESS[e.session].label : e.session, e.minutes,
+        e.equip || "", e.incline != null ? e.incline : "", e.speed != null ? e.speed : ""].join(" | ");
+    });
+    var noteLines = Object.keys(notes).filter(function (k) {
+      return k >= from && k <= to && notes[k];
+    }).sort().map(function (k) {
+      return "Note | " + k + " | " + String(notes[k]).replace(/\n/g, " ");
+    });
+    var text = ["Cardio data", "Name: " + name, "Period: " + from + " to " + to,
+      "Weekly target: " + weeklyTarget + " min", "Days per week: " + daysTarget,
+      "Date | Session | Minutes | Equipment | Incline % | Speed mph"].concat(rows, noteLines).join("\n");
+    var box = document.getElementById("exportText");
+    box.value = text;
+    document.getElementById("exportBox").style.display = "block";
+    box.focus();
+    box.select();
+  });
+
+  // ---------- Start ----------
+  var today = todayKey();
+  document.getElementById("entryDate").value = today;
+  document.getElementById("entryDate").max = today;
+  noteDate.value = today;
+  noteDate.max = today;
+  document.getElementById("wDate").value = today;
+  document.getElementById("wDate").max = today;
+  rTo.value = today;
+  rTo.max = today;
+  rFrom.value = dayKey(addDays(new Date(), -6));
+
+  loadLocal();
+  refreshSettingInputs();
+  render();
+})();
+</script>
+</body>
+</html>
